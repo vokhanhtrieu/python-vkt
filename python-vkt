@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PythonVKT - Lite</title>
+    
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/python/python.min.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #ffffff;
+            --toolbar-bg: #f8f9fa;
+            --accent-color: #007bff;
+            --text-color: #212529;
+            --border-color: #dee2e6;
+            --console-bg: #f1f3f5;
+        }
+
+        body { 
+            margin: 0; padding: 0; height: 100vh; 
+            display: flex; flex-direction: column;
+            font-family: -apple-system, system-ui, sans-serif;
+            background: var(--bg-main); color: var(--text-color);
+            overflow: hidden;
+        }
+
+        /* Toolbar */
+        .toolbar { 
+            height: 5%;
+            padding: 10px 15px; 
+            background: var(--toolbar-bg); 
+            border-bottom: 1px solid var(--border-color);
+            display: flex; gap: 10px; align-items: center;
+            flex-wrap: wrap;
+            z-index: 100;
+        }
+
+        .brand {
+            height: 5%;
+            font-weight: bold;
+            color: var(--accent-color);
+            background: #333;
+            margin-top: 5%; /* Đây là khoảng trống chúng ta sẽ tận dụng */
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            padding-left: 15px;
+            position: relative; /* Quan trọng để định vị chữ chạy */
+        }
+
+        .running-text {
+            position: absolute;
+            top: -2.5rem; /* Đẩy chữ lên vùng margin-top (3.8rem) */
+            left: 0;
+            width: 100%;
+            white-space: nowrap; /* Không cho chữ xuống dòng */
+            overflow: hidden;    /* Ẩn phần chữ dư thừa */
+            font-size: 1.8rem;
+            font-weight: normal;
+            color: blue;      /* Màu sắc cho dòng chữ chạy */
+        }
+
+        /* Tạo hiệu ứng chuyển động */
+        .running-text {
+            animation: marquee 15s linear infinite;
+        }       
+
+        @keyframes marquee {
+            0%   { transform: translateX(100%); } /* Bắt đầu từ ngoài cùng bên phải */
+            100% { transform: translateX(-100%); } /* Kết thúc ở ngoài cùng bên trái */
+        }
+        button { 
+            padding: 7px 15px; border-radius: 6px; border: 1px solid var(--border-color);
+            background: white; cursor: pointer; font-weight: 600; font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        button:hover { background: #f1f3f5; }
+        button.run-btn { background: #28a745; color: white; border: none; }
+        button.run-btn:hover { background: #218838; }
+        .toolbar-btn:hover { opacity: 0.9; }
+        .run-btn { background-color: #50fa7b; }
+        .save-btn { background-color: #8be9fd; }
+        .open-btn { background-color: #ffb86c; }
+        .clear-btn { background-color: #ff5555; color: white; }
+        .theme-btn { background-color: #bd93f9; }
+        .special-keys { display: flex; overflow-x: auto; background: #333; padding: 5px; gap: 5px; }
+        .key-btn { padding: 5px 12px; background: #555; color: white; border-radius: 4px; border: none; font-family: monospace; }
+
+        /* Editor Area */
+        #editor-wrapper { flex: 1; position: relative; overflow: hidden; }
+        .CodeMirror { height: 100%; font-size: 1.2rem; line-height: 1.5; }
+
+        /* Console Area */
+        #output-panel { 
+            height: 20%; background: var(--console-bg); 
+            border-top: 2px solid var(--border-color);
+            display: flex; flex-direction: column;
+        }
+
+        #output { 
+            flex: 1; padding: 12px; overflow-y: auto; 
+            font-family: 'SFMono-Regular', Consolas, monospace; 
+            white-space: pre-wrap; font-size: 1.2rem; color: #1b1e21;
+        }
+
+        /* Interactive / REPL Mode */
+        #repl-input-container {
+            display: flex; padding: 10px; background: white;
+            border-top: 1px solid var(--border-color); align-items: center;
+        }
+        #prompt { color: var(--accent-color); font-weight: bold; margin-right: 8px; }
+        #repl-input { flex: 1; border: none; outline: none; font-size: 1.2rem; font-family: monospace; }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .brand { display: none; background: blue;}
+            button { flex: 1; padding: 10px 5px; }
+        }
+        #file-status { font-size: 0.8rem; font-weight: normal; color: var(--text-color); opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+    <div class="brand" >
+    <div class="running-text">© Thạc sĩ Khoa học máy tính - Võ Khánh Triều</div>
+    🐍 PythonVKT - Lite</div>
+    <div class="toolbar">
+        
+        
+        <input type="file" id="fileInput" style="display:none" accept=".py,.txt" onchange="processFileLoad(this)">
+        <button class="toolbar-btn open-btn" onclick="triggerOpenFile()">Mở</button>
+        <button class="toolbar-btn run-btn" onclick="runCode()">▶ Chạy</button>
+        <button class="toolbar-btn save-btn" onclick="downloadCode()">💾 Lưu</button>
+        <button class="toolbar-btn clear-btn" onclick="clearConsole()">🗑 Xóa KQ</button>
+        <span id="file-status">(Chưa lưu)</span>
+    </div>
+    
+
+    <div id="editor-wrapper">
+        <div class="special-keys">
+                <button class="key-btn" onclick="insertChar('\t')">Tab</button>
+                <button class="key-btn" onclick="insertChar(':')">:</button>
+                <button class="key-btn" onclick="insertChar('(')">(</button>
+                <button class="key-btn" onclick="insertChar(')')">)</button>
+                <button class="key-btn" onclick="insertChar('[')">[</button>
+                <button class="key-btn" onclick="insertChar(']')">]</button>
+                <button class="key-btn" onclick="insertChar('#')">#</button>
+                <button class="key-btn" onclick="insertChar('!')">!</button>
+                <button class="key-btn" onclick="insertChar('=')">=</button>
+        </div>
+        <textarea id="code-editor"># Nhập mã Python của bạn tại đây...
+print("Chào mừng bạn đến với PythonVKT - Lite!")
+name = input("Tên bạn là gì? ")
+print("Chào", name)</textarea>
+    </div>
+
+    <div id="output-panel">
+        <div id="output"></div>
+        <div id="repl-input-container">
+            <span id="prompt">>>></span>
+            <input type="text" id="repl-input" placeholder="Nhập dữ liệu hoặc lệnh..." autocomplete="off">
+        </div>
+    </div>
+
+    <script>
+        // 1. Khởi tạo Editor
+        const editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
+            mode: "python",
+            theme: "eclipse",
+            lineNumbers: true,
+            indentUnit: 4,
+            autoCloseBrackets: true,
+            matchBrackets: true,
+            styleActiveLine: true
+        });
+
+        let pyInputResolver = null;
+        let myGlobals = {};
+
+        // 2. Hàm xuất văn bản ra Console
+        function outf(text) {
+            const outputDiv = document.getElementById("output");
+            outputDiv.innerText += text;
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+        }
+
+        // 3. Hàm xử lý input() của Python
+        function builtinRead(x) {
+            if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined)
+                throw "File not found: '" + x + "'";
+            return Sk.builtinFiles["files"][x];
+        }
+
+        function inputHandler(promptText) {
+            outf(promptText);
+            return new Promise((resolve) => {
+                pyInputResolver = resolve;
+                document.getElementById('repl-input').focus();
+            });
+        }
+        function insertChar(c) { editor.replaceSelection(c); editor.focus(); }
+
+        // 4. Hàm Chạy Code chính
+        async function runCode() {
+            const code = editor.getValue();
+            clearConsole();
+            outf("--- ĐANG CHẠY ---\n");
+
+            Sk.configure({
+                output: outf,
+                read: builtinRead,
+                inputfun: inputHandler,
+                inputfunTakesPrompt: true,
+                __future__: Sk.python3
+            });
+
+            myGlobals = {}; // Reset biến mỗi lần chạy mới
+            
+            try {
+                await Sk.misceval.asyncToPromise(() => 
+                    Sk.importMainWithBody("<stdin>", false, code, true)
+                );
+                outf("\n--- KẾT THÚC ---");
+            } catch (e) {
+                outf("\n🚫 LỖI: " + e.toString());
+            }
+        }
+
+        // 5. Xử lý khi nhấn Enter ở ô Input
+        document.getElementById('repl-input').onkeydown = function(e) {
+            if (e.key === 'Enter') {
+                const val = this.value;
+                this.value = "";
+
+                if (pyInputResolver) {
+                    // Nếu đang chờ input() từ chương trình
+                    outf(val + "\n");
+                    const resolve = pyInputResolver;
+                    pyInputResolver = null;
+                    resolve(val);
+                } else {
+                    // Chế độ gõ lệnh trực tiếp (REPL)
+                    if (!val.trim()) return;
+                    outf(">>> " + val + "\n");
+                    
+                    Sk.configure({ output: outf, read: builtinRead, inputfun: inputHandler, inputfunTakesPrompt: true });
+                    Sk.globals = myGlobals;
+                    
+                    Sk.misceval.asyncToPromise(() => 
+                        Sk.importMainWithBody("<stdin>", false, val, true)
+                    ).catch(err => outf(err.toString() + "\n"));
+                }
+            }
+        };
+        // ６. Mở tệp
+        async function triggerOpenFile() { document.getElementById('fileInput').click(); }
+        function processFileLoad(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    editor.setValue(e.target.result);
+                    document.getElementById('file-status').innerText = file.name;
+                    input.value = '';
+                };
+                reader.readAsText(file);
+            }
+        }
+        // 7. Các tiện ích khác
+        function clearConsole() {
+            document.getElementById("output").innerText = "";
+        }
+
+        function downloadCode() {
+            // Lấy nội dung từ editor
+            const code = editor.getValue();
+            if (!code.trim()) {
+                alert("Không có nội dung để lưu!");
+                return;
+            }
+
+            // Bước 1: Yêu cầu người dùng nhập tên tệp
+            let fileName = prompt("Nhập tên tệp tin muốn lưu (ví dụ: bai_tap.py):", "my_script.py");
+
+            // Bước 2: Kiểm tra nếu người dùng nhấn Hủy (Cancel) hoặc để trống
+            if (fileName === null) return; // Nhấn Cancel thì thoát
+            if (fileName.trim() === "") fileName = "my_script.py"; // Để trống thì dùng tên mặc định
+
+            // Bước 3: Đảm bảo tệp có đuôi .py nếu người dùng quên nhập
+            if (!fileName.endsWith(".py") && !fileName.includes(".")) {
+                fileName += ".py";
+            }
+
+            // Bước 4: Tạo link tải về
+            const blob = new Blob([code], { type: "text/plain" });
+            const a = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            
+            a.href = url;
+            a.download = fileName; // Sử dụng tên người dùng đã nhập
+            document.body.appendChild(a); // Gắn tạm vào body để hoạt động trên một số trình duyệt
+            a.click();
+
+            // Dọn dẹp
+            setTimeout(() => {
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+            }, 0);
+        }
+    </script>
+</body>
+</html>
